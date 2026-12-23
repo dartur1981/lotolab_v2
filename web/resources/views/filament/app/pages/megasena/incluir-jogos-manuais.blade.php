@@ -526,8 +526,8 @@
 
                 </div>
 
-                {{-- COLUNA DA DIREITA: RESUMO + JOGOS MANUAIS DO FECHAMENTO --}}
-                <div style="flex: 0 0 380px; max-width: 100%; min-width: 320px; display: flex; flex-direction: column; gap: 1.25rem;">
+                {{-- COLUNA DA DIREITA: RESUMO + JOGOS DO FECHAMENTO (MANUAIS E GERADOS) --}}
+                <div style="flex: 0 0 400px; max-width: 100%; min-width: 320px; display: flex; flex-direction: column; gap: 1.25rem;">
 
                     {{-- CARD 1: RESUMO DO FECHAMENTO --}}
                     <div style="background-color: #0d0f12; border: 1px solid #1e2229; border-radius: 0.875rem; padding: 1.25rem;">
@@ -539,16 +539,65 @@
                             {{ $fechamentoTitulo ?? 'Selecione um fechamento' }}
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin-bottom: 1rem;">
-                            <div style="background: #11141a; border: 1px solid #1e2433; border-radius: 0.6rem; padding: 0.65rem 0.75rem;">
-                                <div style="font-size: 0.7rem; color: #94a3b8; text-transform: uppercase;">Total de Jogos</div>
-                                <div style="font-size: 1.25rem; font-weight: 800; color: #f8fafc;">{{ $totalJogosFechamento }}</div>
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; margin-bottom: 1rem;">
+                            <div style="background: #11141a; border: 1px solid #1e2433; border-radius: 0.6rem; padding: 0.6rem 0.65rem;">
+                                <div style="font-size: 0.66rem; color: #94a3b8; text-transform: uppercase;">Total</div>
+                                <div style="font-size: 1.2rem; font-weight: 800; color: #f8fafc;">{{ $totalJogosFechamento }}</div>
                             </div>
-                            <div style="background: #11141a; border: 1px solid #1e2433; border-radius: 0.6rem; padding: 0.65rem 0.75rem;">
-                                <div style="font-size: 0.7rem; color: #94a3b8; text-transform: uppercase;">Jogos Manuais</div>
-                                <div style="font-size: 1.25rem; font-weight: 800; color: #34d399;">{{ count($jogosManuais) }}</div>
+                            <div style="background: #11141a; border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 0.6rem; padding: 0.6rem 0.65rem;">
+                                <div style="font-size: 0.66rem; color: #c4b5fd; text-transform: uppercase;">Manuais</div>
+                                <div style="font-size: 1.2rem; font-weight: 800; color: #ddd6fe;">{{ $totalJogosManuais }}</div>
+                            </div>
+                            <div style="background: #11141a; border: 1px solid rgba(96, 165, 250, 0.35); border-radius: 0.6rem; padding: 0.6rem 0.65rem;">
+                                <div style="font-size: 0.66rem; color: #93c5fd; text-transform: uppercase;">Gerados</div>
+                                <div style="font-size: 1.2rem; font-weight: 800; color: #bfdbfe;">{{ $totalJogosGerados }}</div>
                             </div>
                         </div>
+
+                        @if($totalJogosManuais > 0 || $totalJogosGerados > 0)
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: {{ !empty($poolFechamento) ? '1rem' : '0' }};">
+                                @if($totalJogosManuais > 0)
+                                    <button
+                                        type="button"
+                                        wire:click="excluirPorOrigem('manual')"
+                                        wire:confirm="Tem certeza que deseja excluir TODOS os {{ $totalJogosManuais }} jogo(s) manual(is) deste fechamento?"
+                                        style="
+                                            flex: 1 1 140px;
+                                            padding: 0.45rem 0.65rem;
+                                            border-radius: 0.5rem;
+                                            font-size: 0.74rem;
+                                            font-weight: 700;
+                                            background: rgba(127, 29, 29, 0.35);
+                                            color: #fca5a5;
+                                            border: 1px solid rgba(239, 68, 68, 0.45);
+                                            cursor: pointer;
+                                        "
+                                    >
+                                        🗑️ Excluir Manuais ({{ $totalJogosManuais }})
+                                    </button>
+                                @endif
+                                @if($totalJogosGerados > 0)
+                                    <button
+                                        type="button"
+                                        wire:click="excluirPorOrigem('gerado')"
+                                        wire:confirm="Tem certeza que deseja excluir TODOS os {{ $totalJogosGerados }} jogo(s) gerado(s) deste fechamento?"
+                                        style="
+                                            flex: 1 1 140px;
+                                            padding: 0.45rem 0.65rem;
+                                            border-radius: 0.5rem;
+                                            font-size: 0.74rem;
+                                            font-weight: 700;
+                                            background: rgba(127, 29, 29, 0.35);
+                                            color: #fca5a5;
+                                            border: 1px solid rgba(239, 68, 68, 0.45);
+                                            cursor: pointer;
+                                        "
+                                    >
+                                        🗑️ Excluir Gerados ({{ $totalJogosGerados }})
+                                    </button>
+                                @endif
+                            </div>
+                        @endif
 
                         @if(!empty($poolFechamento))
                             <div style="border-top: 1px solid #1e2229; padding-top: 0.85rem;">
@@ -578,23 +627,77 @@
                         @endif
                     </div>
 
-                    {{-- CARD 2: JOGOS MANUAIS INCLUÍDOS --}}
+                    {{-- CARD 2: JOGOS DO FECHAMENTO (MANUAIS E GERADOS) --}}
+                    @php
+                        $jogosExibidos = $this->getJogosFiltrados();
+                    @endphp
                     <div style="background-color: #0d0f12; border: 1px solid #1e2229; border-radius: 0.875rem; padding: 1.25rem;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.9rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; gap: 0.5rem; flex-wrap: wrap;">
                             <span style="font-size: 0.8rem; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em;">
-                                ✍️ Jogos Manuais ({{ count($jogosManuais) }})
+                                🎟️ Jogos do Fechamento ({{ count($jogosExibidos) }})
                             </span>
                         </div>
 
-                        @if(empty($jogosManuais))
+                        {{-- Filtro de Origem --}}
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; background: #11141a; border: 1px solid #1e2433; border-radius: 0.5rem; padding: 0.2rem; margin-bottom: 0.85rem;">
+                            <button
+                                type="button"
+                                wire:click="setFiltroOrigem('todos')"
+                                style="
+                                    padding: 0.35rem 0.4rem;
+                                    border-radius: 0.38rem;
+                                    font-size: 0.74rem;
+                                    font-weight: 700;
+                                    border: none;
+                                    cursor: pointer;
+                                    background: {{ $filtroOrigem === 'todos' ? '#334155' : 'transparent' }};
+                                    color: {{ $filtroOrigem === 'todos' ? '#ffffff' : '#94a3b8' }};
+                                "
+                            >
+                                Todos ({{ $totalJogosFechamento }})
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="setFiltroOrigem('manual')"
+                                style="
+                                    padding: 0.35rem 0.4rem;
+                                    border-radius: 0.38rem;
+                                    font-size: 0.74rem;
+                                    font-weight: 700;
+                                    border: none;
+                                    cursor: pointer;
+                                    background: {{ $filtroOrigem === 'manual' ? '#4c1d95' : 'transparent' }};
+                                    color: {{ $filtroOrigem === 'manual' ? '#ddd6fe' : '#94a3b8' }};
+                                "
+                            >
+                                Manuais ({{ $totalJogosManuais }})
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="setFiltroOrigem('gerado')"
+                                style="
+                                    padding: 0.35rem 0.4rem;
+                                    border-radius: 0.38rem;
+                                    font-size: 0.74rem;
+                                    font-weight: 700;
+                                    border: none;
+                                    cursor: pointer;
+                                    background: {{ $filtroOrigem === 'gerado' ? '#1e3a5f' : 'transparent' }};
+                                    color: {{ $filtroOrigem === 'gerado' ? '#93c5fd' : '#94a3b8' }};
+                                "
+                            >
+                                Gerados ({{ $totalJogosGerados }})
+                            </button>
+                        </div>
+
+                        @if(empty($jogosExibidos))
                             <div style="text-align: center; padding: 1.25rem 0.5rem; color: #64748b; font-size: 0.82rem; font-style: italic;">
-                                Nenhum jogo manual incluído neste fechamento ainda.
+                                Nenhum jogo encontrado para este filtro.
                             </div>
                         @else
-                            <div style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 460px; overflow-y: auto; padding-right: 0.2rem;">
-                                @foreach($jogosManuais as $idx => $jm)
+                            <div style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 480px; overflow-y: auto; padding-right: 0.2rem;">
+                                @foreach($jogosExibidos as $jm)
                                     @php
-                                        $podeExcluir = !in_array($jm['status'], ['3', '4'], true);
                                         $statusLabel = match ($jm['status']) {
                                             '4' => 'Apostado',
                                             '3' => 'Lançado',
@@ -607,21 +710,31 @@
                                             '1' => '#fbbf24',
                                             default => '#9ca3af',
                                         };
+                                        $tipoLabel = $jm['is_manual'] ? 'manual' : 'gerado';
                                     @endphp
                                     <div style="
                                         background: #11141a;
-                                        border: 1px solid #1e2433;
+                                        border: 1px solid {{ $jm['is_manual'] ? 'rgba(167, 139, 250, 0.28)' : '#1e2433' }};
                                         border-radius: 0.65rem;
                                         padding: 0.65rem 0.75rem;
                                         display: flex;
                                         flex-direction: column;
                                         gap: 0.5rem;
                                     ">
-                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                                            <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;">
+                                            <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                                                 <span style="font-size: 0.72rem; font-weight: 800; color: #cbd5e1;">
                                                     #{{ $jm['id'] }}
                                                 </span>
+                                                @if($jm['is_manual'])
+                                                    <span style="font-size: 0.66rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 0.3rem; background: #4c1d95; color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.45);">
+                                                        ✍️ Manual
+                                                    </span>
+                                                @else
+                                                    <span style="font-size: 0.66rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 0.3rem; background: #1e3a5f; color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.4);">
+                                                        ⚙️ Gerado
+                                                    </span>
+                                                @endif
                                                 <span style="font-size: 0.68rem; font-weight: 700; color: {{ $statusColor }};">
                                                     · {{ $statusLabel }}
                                                 </span>
@@ -631,25 +744,23 @@
                                                     </span>
                                                 @endif
                                             </div>
-                                            @if($podeExcluir)
-                                                <button
-                                                    type="button"
-                                                    wire:click="removerJogoManual({{ $jm['id'] }})"
-                                                    wire:confirm="Remover este jogo manual do fechamento?"
-                                                    style="
-                                                        background: transparent;
-                                                        border: none;
-                                                        color: #f87171;
-                                                        font-size: 0.72rem;
-                                                        font-weight: 700;
-                                                        cursor: pointer;
-                                                        padding: 0.1rem 0.35rem;
-                                                    "
-                                                    title="Remover jogo manual"
-                                                >
-                                                    ✕ Remover
-                                                </button>
-                                            @endif
+                                            <button
+                                                type="button"
+                                                wire:click="removerJogo({{ $jm['id'] }})"
+                                                wire:confirm="Excluir este jogo {{ $tipoLabel }} (#{{ $jm['id'] }}) do fechamento?"
+                                                style="
+                                                    background: transparent;
+                                                    border: none;
+                                                    color: #f87171;
+                                                    font-size: 0.72rem;
+                                                    font-weight: 700;
+                                                    cursor: pointer;
+                                                    padding: 0.1rem 0.35rem;
+                                                "
+                                                title="Excluir jogo {{ $tipoLabel }}"
+                                            >
+                                                ✕ Excluir
+                                            </button>
                                         </div>
 
                                         <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">

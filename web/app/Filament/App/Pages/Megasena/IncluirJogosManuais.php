@@ -29,6 +29,7 @@ class IncluirJogosManuais extends Page
     public ?int $fechamentoId = null;
 
     public string $modoEntrada = 'volante';
+    public string $filtroOrigem = 'todos';
     public int $qtdDezenasJogo = 6;
     public array $dezenasSelecionadas = [];
     public string $textoLote = '';
@@ -36,11 +37,13 @@ class IncluirJogosManuais extends Page
 
     public array $tendencias = [];
     public array $fechamentosOptions = [];
-    public array $jogosManuais = [];
+    public array $jogosFechamento = [];
     public array $poolFechamento = [];
     public array $resultadoFechamento = [];
     public ?string $fechamentoTitulo = null;
     public int $totalJogosFechamento = 0;
+    public int $totalJogosManuais = 0;
+    public int $totalJogosGerados = 0;
 
     public function getMaxContentWidth(): \Filament\Support\Enums\Width|string|null
     {
@@ -101,6 +104,25 @@ class IncluirJogosManuais extends Page
         }
     }
 
+    public function setFiltroOrigem(string $filtro): void
+    {
+        if (in_array($filtro, ['todos', 'manual', 'gerado'], true)) {
+            $this->filtroOrigem = $filtro;
+        }
+    }
+
+    public function getJogosFiltrados(): array
+    {
+        if ($this->filtroOrigem === 'manual') {
+            return array_values(array_filter($this->jogosFechamento, fn ($j) => $j['is_manual']));
+        }
+        if ($this->filtroOrigem === 'gerado') {
+            return array_values(array_filter($this->jogosFechamento, fn ($j) => !$j['is_manual']));
+        }
+
+        return $this->jogosFechamento;
+    }
+
     public function loadFechamentosOptions(): void
     {
         $fechamentos = MegasenaFechamento::with('bolao')
@@ -121,9 +143,11 @@ class IncluirJogosManuais extends Page
     {
         $this->fechamentoTitulo = null;
         $this->totalJogosFechamento = 0;
+        $this->totalJogosManuais = 0;
+        $this->totalJogosGerados = 0;
         $this->poolFechamento = [];
         $this->resultadoFechamento = [];
-        $this->jogosManuais = [];
+        $this->jogosFechamento = [];
 
         if (!$this->fechamentoId) {
             return;
@@ -141,25 +165,41 @@ class IncluirJogosManuais extends Page
 
         $this->poolFechamento = $this->parseIntArray($fechamento->dezenas);
         $this->resultadoFechamento = $this->parseIntArray($fechamento->resultado);
-        $this->totalJogosFechamento = $fechamento->jogos()->count();
 
-        $this->jogosManuais = $fechamento->jogos()
-            ->where('grupos', 'Manual')
+        $todosJogos = $fechamento->jogos()
             ->orderByDesc('id')
-            ->get()
-            ->map(function (MegasenaFechamentoJogo $jogo) {
-                $dezenas = $this->parseIntArray($jogo->dezenas);
-                sort($dezenas);
+            ->get();
 
-                return [
-                    'id' => $jogo->id,
-                    'dezenas' => $dezenas,
-                    'status' => (string) ($jogo->status ?? '0'),
-                    'acertos' => (int) ($jogo->acertos ?? 0),
-                    'created_at' => $jogo->created_at?->format('d/m H:i') ?? '',
-                ];
-            })
-            ->toArray();
+        $this->totalJogosFechamento = $todosJogos->count();
+
+        $manuais = 0;
+        $gerados = 0;
+
+        $this->jogosFechamento = $todosJogos->map(function (MegasenaFechamentoJogo $jogo) use (&$manuais, &$gerados) {
+            $dezenas = $this->parseIntArray($jogo->dezenas);
+            sort($dezenas);
+            $isManual = $jogo->isManual();
+
+            if ($isManual) {
+                $manuais++;
+            } else {
+                $gerados++;
+            }
+
+            return [
+                'id' => $jogo->id,
+                'dezenas' => $dezenas,
+                'is_manual' => $isManual,
+                'origem' => $isManual ? 'Manual' : 'Gerado',
+                'grupos' => $jogo->grupos ?: null,
+                'status' => (string) ($jogo->status ?? '0'),
+                'acertos' => (int) ($jogo->acertos ?? 0),
+                'created_at' => $jogo->created_at?->format('d/m H:i') ?? '',
+            ];
+        })->toArray();
+
+        $this->totalJogosManuais = $manuais;
+        $this->totalJogosGerados = $gerados;
     }
 
     public function loadTendencias(): void
@@ -404,7 +444,7 @@ class IncluirJogosManuais extends Page
             ->send();
     }
 
-    public function removerJogoManual(int $jogoId): void
+    public function removerJogo(int $jogoId): void
     {
         if (!$this->fechamentoId) {
             return;
@@ -412,36 +452,63 @@ class IncluirJogosManuais extends Page
 
         $jogo = MegasenaFechamentoJogo::where('id', $jogoId)
             ->where('fechamento_id', $this->fechamentoId)
-            ->where('grupos', 'Manual')
             ->first();
 
         if (!$jogo) {
-            Notification::make()->title('Jogo manual não encontrado.')->warning()->send();
+            Notification::make()->title('Jogo não encontrado neste fechamento.')->warning()->send();
             return;
         }
 
-        if (in_array((string) $jogo->status, ['3', '4'], true)) {
-            Notification::make()
-                ->title('Não é possível remover um jogo já Lançado ou Apostado.')
-                ->warning()
-                ->send();
-            return;
-        }
-
+        $tipo = $jogo->isManual() ? 'manual' : 'gerado';
         $jogo->delete();
-
-        $fechamento = MegasenaFechamento::find($this->fechamentoId);
-        if ($fechamento) {
-            $fechamento->update([
-                'quantidade_jogos' => $fechamento->jogos()->count(),
-            ]);
-        }
 
         $this->loadFechamentosOptions();
         $this->carregarFechamentoAtivo();
 
         Notification::make()
-            ->title('Jogo manual removido.')
+            ->title("Jogo {$tipo} #{$jogoId} excluído.")
+            ->success()
+            ->send();
+    }
+
+    public function excluirPorOrigem(string $origem): void
+    {
+        if (!$this->fechamentoId || !in_array($origem, ['manual', 'gerado'], true)) {
+            return;
+        }
+
+        $fechamento = MegasenaFechamento::find($this->fechamentoId);
+        if (!$fechamento) {
+            return;
+        }
+
+        $query = $fechamento->jogos();
+        if ($origem === 'manual') {
+            $query->whereRaw("LOWER(TRIM(COALESCE(grupos, ''))) = 'manual'");
+        } else {
+            $query->whereRaw("LOWER(TRIM(COALESCE(grupos, ''))) != 'manual'");
+        }
+
+        $removidos = $query->delete();
+
+        $fechamento->update([
+            'quantidade_jogos' => $fechamento->jogos()->count(),
+        ]);
+
+        $this->loadFechamentosOptions();
+        $this->carregarFechamentoAtivo();
+
+        $label = $origem === 'manual' ? 'manual(is)' : 'gerado(s)';
+        if ($removidos === 0) {
+            Notification::make()
+                ->title("Nenhum jogo {$label} para excluir.")
+                ->info()
+                ->send();
+            return;
+        }
+
+        Notification::make()
+            ->title("{$removidos} jogo(s) {$label} excluído(s)!")
             ->success()
             ->send();
     }

@@ -132,6 +132,17 @@ class JogosRelationManager extends RelationManager
                         return new \Illuminate\Support\HtmlString("<span style='font-weight:700; color:#9ca3af;'>{$num}</span>");
                     }),
                 
+                TextColumn::make('origem')
+                    ->label('Origem')
+                    ->alignCenter()
+                    ->state(fn ($record): string => $record->isManual() ? 'Manual' : 'Gerado')
+                    ->formatStateUsing(function (string $state): \Illuminate\Support\HtmlString {
+                        if ($state === 'Manual') {
+                            return new \Illuminate\Support\HtmlString("<span style='display:inline-flex; align-items:center; gap:0.3rem; background:#4c1d95; color:#ddd6fe; font-size:0.72rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:0.375rem; border:1px solid rgba(167, 139, 250, 0.45);'>✍️ Manual</span>");
+                        }
+                        return new \Illuminate\Support\HtmlString("<span style='display:inline-flex; align-items:center; gap:0.3rem; background:#1e3a5f; color:#93c5fd; font-size:0.72rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:0.375rem; border:1px solid rgba(96, 165, 250, 0.4);'>⚙️ Gerado</span>");
+                    }),
+
                 TextColumn::make('grupos')
                     ->label('Grupos')
                     ->alignCenter()
@@ -162,6 +173,23 @@ class JogosRelationManager extends RelationManager
                     }),
             ])
             ->filters([
+                SelectFilter::make('origem')
+                    ->label('Origem')
+                    ->native(false)
+                    ->options([
+                        'manual' => 'Manual',
+                        'gerado' => 'Gerado',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        if ($value === 'manual') {
+                            return $query->whereRaw("LOWER(TRIM(COALESCE(grupos, ''))) = 'manual'");
+                        }
+                        if ($value === 'gerado') {
+                            return $query->whereRaw("LOWER(TRIM(COALESCE(grupos, ''))) != 'manual'");
+                        }
+                        return $query;
+                    }),
                 SelectFilter::make('status')
                     ->label('Status')
                     ->multiple()
@@ -271,6 +299,72 @@ class JogosRelationManager extends RelationManager
                             \Filament\Notifications\Notification::make()->title('Erro ao iniciar conferência')->body($e->getMessage())->danger()->send();
                         }
                     }),
+                \Filament\Actions\ActionGroup::make([
+                    \Filament\Actions\Action::make('excluir_manuais')
+                        ->label('Excluir Todos os Manuais')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Excluir jogos manuais')
+                        ->modalDescription('Tem certeza que deseja excluir TODOS os jogos incluídos manualmente neste fechamento?')
+                        ->action(function ($livewire) {
+                            $fechamento = $livewire->getOwnerRecord();
+                            $removidos = $fechamento->jogos()
+                                ->whereRaw("LOWER(TRIM(COALESCE(grupos, ''))) = 'manual'")
+                                ->delete();
+
+                            $fechamento->update([
+                                'quantidade_jogos' => $fechamento->jogos()->count(),
+                            ]);
+
+                            if ($removidos === 0) {
+                                \Filament\Notifications\Notification::make()
+                                    ->title('Nenhum jogo manual para excluir.')
+                                    ->info()
+                                    ->send();
+                                return;
+                            }
+
+                            \Filament\Notifications\Notification::make()
+                                ->title("{$removidos} jogo(s) manual(is) excluído(s)!")
+                                ->success()
+                                ->send();
+                        }),
+                    \Filament\Actions\Action::make('excluir_gerados')
+                        ->label('Excluir Todos os Gerados')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Excluir jogos gerados')
+                        ->modalDescription('Tem certeza que deseja excluir TODOS os jogos gerados automaticamente neste fechamento?')
+                        ->action(function ($livewire) {
+                            $fechamento = $livewire->getOwnerRecord();
+                            $removidos = $fechamento->jogos()
+                                ->whereRaw("LOWER(TRIM(COALESCE(grupos, ''))) != 'manual'")
+                                ->delete();
+
+                            $fechamento->update([
+                                'quantidade_jogos' => $fechamento->jogos()->count(),
+                            ]);
+
+                            if ($removidos === 0) {
+                                \Filament\Notifications\Notification::make()
+                                    ->title('Nenhum jogo gerado para excluir.')
+                                    ->info()
+                                    ->send();
+                                return;
+                            }
+
+                            \Filament\Notifications\Notification::make()
+                                ->title("{$removidos} jogo(s) gerado(s) excluído(s)!")
+                                ->success()
+                                ->send();
+                        }),
+                ])
+                    ->label('Excluir Jogos')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->button(),
                 \Filament\Actions\Action::make('destravar_robo')
                     ->label('Destravar Robô')
                     ->icon('heroicon-o-lock-open')
@@ -355,7 +449,13 @@ class JogosRelationManager extends RelationManager
                                 \Filament\Notifications\Notification::make()->title('Erro ao lançar')->body($e->getMessage())->danger()->send();
                             }
                         }),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->after(function ($livewire) {
+                            $fechamento = $livewire->getOwnerRecord();
+                            $fechamento->update([
+                                'quantidade_jogos' => $fechamento->jogos()->count(),
+                            ]);
+                        }),
                 ]),
             ])
             ->poll('2s');

@@ -29,6 +29,16 @@ class MegasenaFechamentoJogo extends Model
         return $this->belongsTo(MegasenaFechamento::class, 'fechamento_id');
     }
 
+    public function isManual(): bool
+    {
+        return strtolower(trim((string) $this->grupos)) === 'manual';
+    }
+
+    public function getOrigemAttribute(): string
+    {
+        return $this->isManual() ? 'Manual' : 'Gerado';
+    }
+
     protected static function booted()
     {
         static::saved(function ($jogo) {
@@ -43,6 +53,15 @@ class MegasenaFechamentoJogo extends Model
                         $bolao->update(['status' => 3]);
                     }
                 }
+            }
+        });
+
+        static::deleted(function ($jogo) {
+            $fechamento = $jogo->fechamento;
+            if ($fechamento) {
+                $fechamento->update([
+                    'quantidade_jogos' => $fechamento->jogos()->count(),
+                ]);
             }
         });
     }
