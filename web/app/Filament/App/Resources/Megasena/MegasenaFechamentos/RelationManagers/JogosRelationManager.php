@@ -202,6 +202,13 @@ class JogosRelationManager extends RelationManager
                     }),
             ])
             ->headerActions([
+                \Filament\Actions\Action::make('incluir_jogos_manuais')
+                    ->label('Incluir Jogos Manuais')
+                    ->icon('heroicon-o-plus-circle')
+                    ->color('success')
+                    ->url(fn ($livewire) => \App\Filament\App\Pages\Megasena\IncluirJogosManuais::getUrl([
+                        'fechamento_id' => $livewire->getOwnerRecord()->id,
+                    ])),
                 \Filament\Actions\Action::make('apostar_pendentes')
                     ->label('Apostar Pendentes')
                     ->icon('heroicon-o-play')
