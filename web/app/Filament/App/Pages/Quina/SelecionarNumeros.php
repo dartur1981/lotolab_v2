@@ -73,15 +73,32 @@ class SelecionarNumeros extends Page implements HasForms
             ->schema([
                 Select::make('bolaoSelecionadoId')
                     ->label('Trocar de Bolão')
-                    ->options($this->meusBoloes->pluck('nome', 'id'))
+                    ->options(fn () => $this->getBolaoSelectOptions())
+                    ->searchable()
                     ->live(),
             ]);
+    }
+
+    protected function getBolaoSelectOptions(): array
+    {
+        return collect($this->meusBoloes)->mapWithKeys(function ($bolao) {
+            $statusLabel = match ((int) $bolao->status) {
+                0 => 'Aguardando',
+                1 => 'Ativo',
+                2 => 'Encerrado',
+                3 => 'Apostado',
+                4 => 'Apurado',
+                default => 'Aguardando',
+            };
+
+            return [$bolao->id => "{$bolao->nome} ({$statusLabel})"];
+        })->toArray();
     }
 
     public function loadMeusBoloes()
     {
         $this->meusBoloes = auth()->user()->quinaBoloes()
-            ->whereIn('status', [0, 1, 2])
+            ->orderByRaw('CASE WHEN status < 2 THEN 0 ELSE 1 END')
             ->orderBy('id', 'desc')
             ->get();
     }
@@ -120,7 +137,7 @@ class SelecionarNumeros extends Page implements HasForms
             $this->loadTendencias();
         }
 
-        $this->isLocked = ($this->bolaoAtivo->status == 2);
+        $this->isLocked = ($this->bolaoAtivo->status >= 2);
 
         $registro = DB::table('quina_bolao_user')
             ->where('quina_bolao_id', $this->bolaoAtivo->id)
@@ -319,7 +336,7 @@ class SelecionarNumeros extends Page implements HasForms
 
     public function verificarConclusaoBolao()
     {
-        if ($this->bolaoAtivo->status == 2) return;
+        if ($this->bolaoAtivo->status >= 2) return;
 
         $registros = DB::table('quina_bolao_user')
             ->where('quina_bolao_id', $this->bolaoAtivo->id)

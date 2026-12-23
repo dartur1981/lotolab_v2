@@ -68,11 +68,27 @@ class SelecionarNumeros extends Page implements HasForms
             ->schema([
                 Select::make('bolaoSelecionadoId')
                     ->label('Selecione o Bolão')
-                    ->options($this->meusBoloes->pluck('nome', 'id'))
+                    ->options(fn () => $this->getBolaoSelectOptions())
                     ->searchable()
                     ->live()
                     ->placeholder('Pesquise pelo nome do bolão...')
             ]);
+    }
+
+    protected function getBolaoSelectOptions(): array
+    {
+        return collect($this->meusBoloes)->mapWithKeys(function ($bolao) {
+            $statusLabel = match ((int) $bolao->status) {
+                0 => 'Aguardando',
+                1 => 'Ativo',
+                2 => 'Encerrado',
+                3 => 'Apostado',
+                4 => 'Apurado',
+                default => 'Aguardando',
+            };
+
+            return [$bolao->id => "{$bolao->nome} ({$statusLabel})"];
+        })->toArray();
     }
 
     public function loadMeusBoloes()
@@ -80,7 +96,10 @@ class SelecionarNumeros extends Page implements HasForms
         $userId = auth()->id();
         $this->meusBoloes = Bolao::whereHas('users', function($q) use ($userId) {
             $q->where('users.id', $userId);
-        })->get();
+        })
+            ->orderByRaw('CASE WHEN status < 2 THEN 0 ELSE 1 END')
+            ->orderBy('id', 'desc')
+            ->get();
     }
 
     public function entrarBolao($id)
@@ -160,9 +179,9 @@ class SelecionarNumeros extends Page implements HasForms
         $this->dezenasOutros = array_unique($outros);
 
         $totalSelecionadas = count($this->minhasDezenas) + count($this->dezenasOutros);
-        $this->isLocked = ($this->bolaoAtivo->status == 2) || ($totalSelecionadas >= $totalBolao);
+        $this->isLocked = ($this->bolaoAtivo->status >= 2) || ($totalSelecionadas >= $totalBolao);
 
-        if ($totalSelecionadas >= $totalBolao && $this->bolaoAtivo->status != 2) {
+        if ($totalSelecionadas >= $totalBolao && $this->bolaoAtivo->status < 2) {
             Bolao::where('id', $this->bolaoAtivo->id)->update(['status' => 2]);
             $this->bolaoAtivo->status = 2;
             $this->isLocked = true;
@@ -344,7 +363,7 @@ class SelecionarNumeros extends Page implements HasForms
     {
         if (!$this->bolaoAtivo) return;
 
-        if ($this->bolaoAtivo->status == 1) {
+        if ($this->bolaoAtivo->status >= 1) {
             return; // Já encerrado
         }
 

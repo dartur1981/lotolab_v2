@@ -28,8 +28,15 @@
 
                 {{-- Aviso de bloqueio --}}
                 @if ($isLocked)
+                    @php
+                        $statusBolaoTexto = match ((int) $bolaoAtivo->status) {
+                            3 => 'Bolão Apostado',
+                            4 => 'Bolão Apurado',
+                            default => 'Bolão Encerrado',
+                        };
+                    @endphp
                     <div style="border-radius: 0.75rem; background-color: rgba(220, 38, 38, 0.3); border: 1px solid #b91c1c; padding: 0.75rem; color: #fca5a5; font-size: 0.875rem; font-weight: 500; text-align: center;">
-                        🔒 Bolão Encerrado. Não é possível alterar dezenas.
+                        🔒 {{ $statusBolaoTexto }}. Não é possível alterar dezenas.
                     </div>
                 @elseif (count($selecionados) >= $qtdMaxima)
                     <div style="border-radius: 0.75rem; background-color: rgba(6, 78, 59, 0.3); border: 1px solid #047857; padding: 0.75rem; color: #6ee7b7; font-size: 0.875rem; font-weight: 500; text-align: center;">

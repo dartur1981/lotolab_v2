@@ -49,8 +49,15 @@
 
         {{-- Avisos de Status --}}
         @if ($isLocked)
+            @php
+                $statusBolaoTexto = match ((int) $bolaoAtivo->status) {
+                    3 => 'Bolão Apostado',
+                    4 => 'Bolão Apurado',
+                    default => 'Bolão Encerrado',
+                };
+            @endphp
             <div style="border-radius: 0.75rem; background-color: rgba(220, 38, 38, 0.2); border: 1px solid #b91c1c; padding: 0.75rem; color: #fca5a5; font-size: 0.875rem; font-weight: 500; text-align: center;">
-                🔒 Bolão Encerrado. O pool de dezenas está completo e pronto para geração de jogos.
+                🔒 {{ $statusBolaoTexto }}. Não é possível alterar dezenas.
             </div>
         @elseif (count($selecionados) >= $meuLimite)
             <div style="border-radius: 0.75rem; background-color: rgba(6, 78, 59, 0.2); border: 1px solid #047857; padding: 0.75rem; color: #6ee7b7; font-size: 0.875rem; font-weight: 500; text-align: center;">
@@ -370,7 +377,7 @@
     </div>
 @else
     <div style="text-align: center; padding: 3rem; background-color: #09090b; border-radius: 0.75rem; border: 1px solid #1f2937;">
-        <p style="color: #9ca3af; font-size: 1.125rem;">Nenhum bolão ativo da Mega-Sena encontrado para o seu usuário.</p>
+        <p style="color: #9ca3af; font-size: 1.125rem;">Nenhum bolão da Mega-Sena encontrado para o seu usuário.</p>
     </div>
 @endif
 </x-filament-panels::page>
