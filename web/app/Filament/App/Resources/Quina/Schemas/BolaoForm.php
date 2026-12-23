@@ -103,7 +103,7 @@ class BolaoForm
                             ->helperText('Máximo por bloco 2x2')
                             ->required()
                             ->numeric()
-                            ->default(1),
+                            ->default(fn () => (int) (\App\Models\ConfiguracaoApp::where('chave', 'quina_max_sub_quadrante')->value('valor') ?? 1)),
                     ]),
 
                 Section::make('Quantidade de Números e Participantes')
