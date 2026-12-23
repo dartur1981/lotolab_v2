@@ -1,12 +1,15 @@
 FROM php:8.4-fpm
 
 # Instala ferramentas essenciais do sistema
+ENV TZ=America/Recife
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
     curl \
     git \
     unzip \
     ca-certificates \
+    tzdata \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/*
 
 # Instala extensões PHP de forma oficial e otimizada via php-extension-installer
@@ -23,11 +26,12 @@ RUN install-php-extensions \
 # Usa o php.ini de produção como base
 RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 
-# Configurações de PHP (Uploads, Memória)
+# Configurações de PHP (Uploads, Memória, Timezone)
 RUN echo "memory_limit = 512M" > /usr/local/etc/php/conf.d/lotolab.ini \
     && echo "upload_max_filesize = 100M" >> /usr/local/etc/php/conf.d/lotolab.ini \
     && echo "post_max_size = 100M" >> /usr/local/etc/php/conf.d/lotolab.ini \
-    && echo "max_execution_time = 300" >> /usr/local/etc/php/conf.d/lotolab.ini
+    && echo "max_execution_time = 300" >> /usr/local/etc/php/conf.d/lotolab.ini \
+    && echo "date.timezone = America/Recife" >> /usr/local/etc/php/conf.d/lotolab.ini
 
 # Copia configuração dedicada do OPcache e FPM
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini

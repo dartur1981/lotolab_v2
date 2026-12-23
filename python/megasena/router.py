@@ -67,7 +67,8 @@ class GerarFechamentoRequest(BaseModel):
     dezenas: list[int]
 
 def log_msg(log_filepath: str, msg: str):
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    from zoneinfo import ZoneInfo
+    timestamp = datetime.datetime.now(ZoneInfo("America/Recife")).strftime("%Y-%m-%d %H:%M:%S")
     formatted = f"[{timestamp}] {msg}\n"
     with open(log_filepath, "a", encoding="utf-8") as f:
         f.write(formatted)

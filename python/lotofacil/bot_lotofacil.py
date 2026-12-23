@@ -6,6 +6,19 @@ import json
 import sys
 
 import os
+import datetime
+from zoneinfo import ZoneInfo
+
+os.environ["TZ"] = "America/Recife"
+if hasattr(time, "tzset"):
+    time.tzset()
+
+RECIFE_TZ = ZoneInfo("America/Recife")
+
+class RecifeFormatter(logging.Formatter):
+    def formatTime(self, record, datefmt=None):
+        dt = datetime.datetime.fromtimestamp(record.created, tz=RECIFE_TZ)
+        return dt.strftime(datefmt or '%Y-%m-%d %H:%M:%S')
 
 # Configuração de log
 log_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'logs'))
@@ -13,12 +26,14 @@ os.makedirs(log_dir, exist_ok=True)
 log_file = os.path.join(log_dir, 'bot_lotofacil.log')
 
 # FileHandler (w) para sobrescrever a cada execução (limpando o log anterior), e StreamHandler para stdout/stderr
-handlers = [
-    logging.FileHandler(log_file, mode='w', encoding='utf-8'),
-    logging.StreamHandler(sys.stderr)
-]
+_formatter = RecifeFormatter('%(asctime)s - %(levelname)s - %(message)s', '%Y-%m-%d %H:%M:%S')
+_fh = logging.FileHandler(log_file, mode='w', encoding='utf-8')
+_fh.setFormatter(_formatter)
+_sh = logging.StreamHandler(sys.stderr)
+_sh.setFormatter(_formatter)
+handlers = [_fh, _sh]
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', datefmt='%Y-%m-%d %H:%M:%S', handlers=handlers)
+logging.basicConfig(level=logging.INFO, handlers=handlers, force=True)
 
 class LotofacilBot:
     def __init__(self, serial=None):
@@ -428,7 +443,7 @@ if __name__ == "__main__":
                 raise ValueError("A ação 'lancar_e_conciliar' requer o parâmetro --jogos")
             jogos = json.loads(args.jogos)
             
-            hora_inicio = datetime.datetime.now()
+            hora_inicio = datetime.datetime.now(RECIFE_TZ)
             inicio_fase1 = time.time()
             
             sucesso_lancamento = bot.lancar_jogos(jogos)
@@ -467,7 +482,7 @@ if __name__ == "__main__":
                     "conciliacao": None
                 }
                 
-            hora_fim = datetime.datetime.now()
+            hora_fim = datetime.datetime.now(RECIFE_TZ)
             duracao_total = (hora_fim - hora_inicio).total_seconds()
             
             def format_time(seconds):

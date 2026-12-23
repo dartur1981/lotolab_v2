@@ -1,10 +1,13 @@
 FROM python:3.11-slim
 
-# Instala bibliotecas de runtime necessárias (ex: OpenMP para scikit-learn)
+# Instala bibliotecas de runtime necessárias (ex: OpenMP para scikit-learn) e tzdata
+ENV TZ=America/Recife
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     libgomp1 \
     adb \
+    tzdata \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

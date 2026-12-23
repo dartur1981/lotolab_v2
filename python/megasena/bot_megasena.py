@@ -3,8 +3,21 @@ import sys
 import time
 import json
 import logging
+import datetime
+from zoneinfo import ZoneInfo
 import uiautomator2 as u2
 import adbutils
+
+os.environ["TZ"] = "America/Recife"
+if hasattr(time, "tzset"):
+    time.tzset()
+
+RECIFE_TZ = ZoneInfo("America/Recife")
+
+class RecifeFormatter(logging.Formatter):
+    def formatTime(self, record, datefmt=None):
+        dt = datetime.datetime.fromtimestamp(record.created, tz=RECIFE_TZ)
+        return dt.strftime(datefmt or '%Y-%m-%d %H:%M:%S')
 
 # Diretório e arquivo de log específico da Mega-Sena
 log_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'logs'))
@@ -16,11 +29,13 @@ def setup_megasena_logger():
     logger.setLevel(logging.INFO)
     logger.handlers.clear()
     
+    formatter = RecifeFormatter('%(asctime)s - %(levelname)s - %(message)s', '%Y-%m-%d %H:%M:%S')
+
     fh = logging.FileHandler(log_file, mode='a', encoding='utf-8')
-    fh.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s', '%Y-%m-%d %H:%M:%S'))
+    fh.setFormatter(formatter)
     
     sh = logging.StreamHandler(sys.stderr)
-    sh.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s', '%Y-%m-%d %H:%M:%S'))
+    sh.setFormatter(formatter)
     
     logger.addHandler(fh)
     logger.addHandler(sh)

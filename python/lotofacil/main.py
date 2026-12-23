@@ -1,5 +1,13 @@
 import os
 import sys
+import time
+from zoneinfo import ZoneInfo
+
+os.environ["TZ"] = "America/Recife"
+if hasattr(time, "tzset"):
+    time.tzset()
+
+RECIFE_TZ = ZoneInfo("America/Recife")
 
 _current_dir = os.path.dirname(os.path.abspath(__file__))
 _parent_dir = os.path.dirname(_current_dir)
@@ -785,7 +793,7 @@ def api_bot_lancar_jogos(req: BotLancarRequest):
             if app_logger != logging.getLogger():
                 logging.info(msg)
 
-        hora_inicio = datetime.now()
+        hora_inicio = datetime.now(RECIFE_TZ)
         inicio_fase1 = time.time()
         ids_lancados = []
 
@@ -805,7 +813,7 @@ def api_bot_lancar_jogos(req: BotLancarRequest):
 
         sucesso = bot.lancar_jogos(req.jogos, on_jogo_adicionado=on_jogo_adicionado)
         duracao_fase1 = time.time() - inicio_fase1
-        hora_fim = datetime.now()
+        hora_fim = datetime.now(RECIFE_TZ)
 
         def format_time(seconds):
             mins, secs = divmod(int(seconds), 60)
@@ -870,7 +878,7 @@ def api_bot_lancar_e_conciliar(req: BotLancarRequest):
             if app_logger != logging.getLogger():
                 logging.info(msg)
 
-        hora_inicio = datetime.now()
+        hora_inicio = datetime.now(RECIFE_TZ)
         inicio_fase1 = time.time()
 
         def on_jogo_adicionado(index):
@@ -906,7 +914,7 @@ def api_bot_lancar_e_conciliar(req: BotLancarRequest):
             fim_fase2 = time.time()
             duracao_fase2 = fim_fase2 - inicio_fase2
 
-        hora_fim = datetime.now()
+        hora_fim = datetime.now(RECIFE_TZ)
         duracao_total = (hora_fim - hora_inicio).total_seconds()
 
         def format_time(seconds):
